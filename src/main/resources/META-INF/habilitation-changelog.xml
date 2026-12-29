@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Exécuté par Keycloak au démarrage. Ne jamais modifier un changeSet déjà déployé : en ajouter un nouveau.
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.1.xsd">
+
+    <changeSet id="habilitation-001" author="habilitation">
+
+        <createTable tableName="HABILITATION">
+            <column name="ID" type="VARCHAR(36)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_HABILITATION"/>
+            </column>
+            <column name="VERSION" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="REALM_ID" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="USER_ID" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CLIENT_ID" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="RESOURCE_TYPE" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="RESOURCE_ID" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="PERMISSION" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="VALID_FROM" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="VALID_UNTIL" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ENABLED" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- L'index de cette contrainte sert aussi à l'évaluation et à la recherche par utilisateur. -->
+        <addUniqueConstraint tableName="HABILITATION" constraintName="UK_HABILITATION"
+                             columnNames="REALM_ID, USER_ID, CLIENT_ID, RESOURCE_TYPE, RESOURCE_ID, PERMISSION"/>
+
+        <!-- "&lt;=" : un "inférieur" non échappé rendrait ce fichier XML invalide. -->
+        <sql>ALTER TABLE HABILITATION ADD CONSTRAINT CK_HAB_DATES CHECK (VALID_FROM &lt;= VALID_UNTIL)</sql>
+
+        <createTable tableName="HABILITATION_AUDIT">
+            <column name="ID" type="VARCHAR(36)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_HABILITATION_AUDIT"/>
+            </column>
+            <column name="HABILITATION_ID" type="VARCHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="REALM_ID" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ACTION" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="AUTHOR_USER_ID" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="AUTHOR_CLIENT_ID" type="VARCHAR(255)"/>
+            <column name="CHANGED_AT" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NEW_STATE" type="VARCHAR(2000)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="HABILITATION_AUDIT" indexName="IDX_HAB_AUDIT_HAB">
+            <column name="HABILITATION_ID"/>
+            <column name="CHANGED_AT"/>
+        </createIndex>
+
+    </changeSet>
+
+</databaseChangeLog>

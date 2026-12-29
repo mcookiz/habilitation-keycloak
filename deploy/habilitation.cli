@@ -1,0 +1,17 @@
+# Facultatif : change la configuration par défaut. Serveur arrêté :
+#   bin/jboss-cli.sh --file=habilitation.cli
+# Adapter le nom du fichier (standalone.xml hors cluster).
+
+embed-server --server-config=standalone-ha.xml --std-out=echo
+
+if (outcome != success) of /subsystem=keycloak-server/spi=policy:read-resource
+    /subsystem=keycloak-server/spi=policy:add()
+end-if
+
+# resourceIdPattern : SIRET (14 chiffres) ou DD. "[0-9]{8}" est un EXEMPLE, à remplacer par le vrai format DD.
+if (outcome == success) of /subsystem=keycloak-server/spi=policy/provider=habilitation:read-resource
+    /subsystem=keycloak-server/spi=policy/provider=habilitation:remove()
+end-if
+/subsystem=keycloak-server/spi=policy/provider=habilitation:add(enabled=true, properties={timezone => "Europe/Paris", resourceIdPattern => "[0-9]{14}|[0-9]{8}", permissions => "[\"READ\",\"UPDATE\",\"DELETE\"]"})
+
+stop-embedded-server
