@@ -14,55 +14,17 @@ Aucun cache : une révocation est prise en compte par la décision suivante, sur
 
 En vert, le code de ce projet ; le reste est fourni par Keycloak ou par vos applications.
 
-```mermaid
-flowchart TB
-    admin["Application d'administration<br/>rôle habilitation-admin"]
-    metier["Application métier<br/>token utilisateur et SIRET"]
-
-    subgraph keycloak["Keycloak 9.0.3"]
-        uma["Moteur UMA<br/>vérifie le token utilisateur"]
-        subgraph plugin["Notre plugin"]
-            rest["API REST<br/>crée, modifie, révoque"]
-            politique["Politique<br/>autorise ou refuse"]
-            regles["Règles métier et accès aux données"]
-        end
-        pool["Pool de connexions KeycloakDS"]
-    end
-
-    base[("PostgreSQL de Keycloak<br/>HABILITATION, HABILITATION_AUDIT")]
-
-    admin --> rest
-    metier --> uma --> politique
-    rest --> regles
-    politique --> regles
-    regles --> pool --> base
-
-    classDef projet fill:#E1F5EE,stroke:#0F6E56,color:#04342C
-    class rest,politique,regles projet
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plugin-sombre.svg">
+  <img alt="Schéma : l'application d'administration appelle l'API REST du plugin ; l'application métier appelle le moteur UMA de Keycloak, qui interroge la politique du plugin ; les deux lisent la base PostgreSQL de Keycloak" src="docs/plugin-clair.svg" width="680">
+</picture>
 
 Le déroulement d'une décision :
 
-```mermaid
-flowchart TB
-    token{"Le token utilisateur est-il valide ?"}
-    app{"L'application s'est-elle authentifiée ?<br/>(secret exigé, Bearer refusé)"}
-    demande{"La demande est-elle cohérente ?<br/>(type, permission, format du SIRET)"}
-    hab{"Habilitation active aujourd'hui ?<br/>(lue en base, sans cache)"}
-    oui["Accès autorisé<br/>HTTP 200, result : true"]
-    non["Accès refusé<br/>HTTP 400 ou 403"]
-
-    token -- Oui --> app -- Oui --> demande -- Oui --> hab -- Oui --> oui
-    token -- Non --> non
-    app -- Non --> non
-    demande -- Non --> non
-    hab -- "Non, ou panne" --> non
-
-    classDef succes fill:#EAF3DE,stroke:#3B6D11,color:#173404
-    classDef echec fill:#FCEBEB,stroke:#A32D2D,color:#501313
-    class oui succes
-    class non echec
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/decision-sombre.svg">
+  <img alt="Schéma : token valide, application authentifiée, demande cohérente, habilitation active ; un seul échec entraîne un refus" src="docs/decision-clair.svg" width="680">
+</picture>
 
 Keycloak décide, mais c'est l'application métier qui applique : elle doit poser la question avant chaque action et bloquer en cas de refus.
 
