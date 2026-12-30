@@ -48,8 +48,9 @@
         <addUniqueConstraint tableName="HABILITATION" constraintName="UK_HABILITATION"
                              columnNames="REALM_ID, USER_ID, CLIENT_ID, RESOURCE_TYPE, RESOURCE_ID, PERMISSION"/>
 
-        <!-- "&lt;=" : un "inférieur" non échappé rendrait ce fichier XML invalide. -->
-        <sql>ALTER TABLE HABILITATION ADD CONSTRAINT CK_HAB_DATES CHECK (VALID_FROM &lt;= VALID_UNTIL)</sql>
+        <!-- "&lt;=" : un "inférieur" non échappé rendrait ce fichier XML invalide.
+             Contrairement aux balises Liquibase, un &lt;sql&gt; brut n'ajoute pas le schéma tout seul. -->
+        <sql>ALTER TABLE ${database.defaultSchemaName}.HABILITATION ADD CONSTRAINT CK_HAB_DATES CHECK (VALID_FROM &lt;= VALID_UNTIL)</sql>
 
         <createTable tableName="HABILITATION_AUDIT">
             <column name="ID" type="VARCHAR(36)">
