@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Crée le realm de TEST "test" : rôle, applications, utilisateurs, ressource, politique et permission.
+# Les tests Testcontainers font la même chose tout seuls : ce script sert à un Keycloak démarré à la main.
 # Prérequis : curl et jq. Option --recreer : supprime d'abord le realm "test" existant.
 set -euo pipefail
+cd "$(dirname "$0")"
 
 KC=${KC_URL:-http://localhost:8080/auth}
 ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin-dev}
@@ -19,42 +21,9 @@ if [ "${1:-}" = "--recreer" ]; then
     delete /test || echo "Aucun realm 'test' à supprimer."
 fi
 
-# fullScopeAllowed=false sur les applications métier : le token d'un administrateur qui s'y connecte ne
-# contient pas le rôle habilitation-admin, elles ne peuvent donc pas s'en servir contre l'API.
-jq -n '
-def application($id): {
-    clientId: $id, enabled: true, publicClient: false, secret: ($id + "-secret"),
-    standardFlowEnabled: false, directAccessGrantsEnabled: true, serviceAccountsEnabled: true,
-    fullScopeAllowed: false
-};
-def autorisations($type): {
-    authorizationServicesEnabled: true,
-    authorizationSettings: {
-        allowRemoteResourceManagement: false, policyEnforcementMode: "ENFORCING", decisionStrategy: "UNANIMOUS",
-        scopes: [{name: "read"}, {name: "update"}, {name: "delete"}],
-        resources: [{name: $type, type: $type, ownerManagedAccess: false,
-                     scopes: [{name: "read"}, {name: "update"}, {name: "delete"}]}],
-        policies: []
-    }
-};
-def utilisateur($nom; $roles): {
-    username: $nom, enabled: true, realmRoles: $roles,
-    credentials: [{type: "password", value: ($nom + "-dev"), temporary: false}]
-};
-{
-    realm: "test", enabled: true, sslRequired: "external",
-    roles: {realm: [{name: "habilitation-admin", description: "Administre les habilitations"}]},
-    clients: [
-        (application("app-demandes") + autorisations("DEMANDE")),
-        (application("app-agrements") + autorisations("AGREMENT")),
-        (application("admin-habilitations") + {fullScopeAllowed: true})
-    ],
-    users: [
-        utilisateur("alice"; []), utilisateur("bob"; []), utilisateur("chef"; ["habilitation-admin"]),
-        {username: "service-account-admin-habilitations", enabled: true,
-         serviceAccountClientId: "admin-habilitations", realmRoles: ["habilitation-admin"]}
-    ]
-}' | post ""
+# Dans realm-test.json, fullScopeAllowed=false sur les applications métier : le token d'un administrateur
+# qui s'y connecte ne contient pas le rôle habilitation-admin, elles ne peuvent donc pas s'en servir.
+post "" < realm-test.json
 
 for couple in app-demandes:DEMANDE app-agrements:AGREMENT; do
     CLIENT=$(get "/test/clients?clientId=${couple%%:*}" | jq -er '.[0].id')

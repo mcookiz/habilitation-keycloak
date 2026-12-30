@@ -1,0 +1,165 @@
+{
+  "realm": "test",
+  "enabled": true,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "habilitation-admin",
+        "description": "Administre les habilitations"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "app-demandes",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "app-demandes-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "authorizationServicesEnabled": true,
+      "authorizationSettings": {
+        "allowRemoteResourceManagement": false,
+        "policyEnforcementMode": "ENFORCING",
+        "decisionStrategy": "UNANIMOUS",
+        "scopes": [
+          {
+            "name": "read"
+          },
+          {
+            "name": "update"
+          },
+          {
+            "name": "delete"
+          }
+        ],
+        "resources": [
+          {
+            "name": "DEMANDE",
+            "type": "DEMANDE",
+            "ownerManagedAccess": false,
+            "scopes": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "update"
+              },
+              {
+                "name": "delete"
+              }
+            ]
+          }
+        ],
+        "policies": []
+      }
+    },
+    {
+      "clientId": "app-agrements",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "app-agrements-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "authorizationServicesEnabled": true,
+      "authorizationSettings": {
+        "allowRemoteResourceManagement": false,
+        "policyEnforcementMode": "ENFORCING",
+        "decisionStrategy": "UNANIMOUS",
+        "scopes": [
+          {
+            "name": "read"
+          },
+          {
+            "name": "update"
+          },
+          {
+            "name": "delete"
+          }
+        ],
+        "resources": [
+          {
+            "name": "AGREMENT",
+            "type": "AGREMENT",
+            "ownerManagedAccess": false,
+            "scopes": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "update"
+              },
+              {
+                "name": "delete"
+              }
+            ]
+          }
+        ],
+        "policies": []
+      }
+    },
+    {
+      "clientId": "admin-habilitations",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "admin-habilitations-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "realmRoles": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice-dev",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "realmRoles": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "bob-dev",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "chef",
+      "enabled": true,
+      "realmRoles": [
+        "habilitation-admin"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "chef-dev",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-admin-habilitations",
+      "enabled": true,
+      "serviceAccountClientId": "admin-habilitations",
+      "realmRoles": [
+        "habilitation-admin"
+      ]
+    }
+  ]
+}

@@ -1,18 +1,13 @@
 package fr.example.habilitation.serveur;
 
+import static fr.example.habilitation.serveur.Http.formulaire;
+import static fr.example.habilitation.serveur.Http.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDate;
@@ -30,28 +25,35 @@ import java.util.concurrent.Future;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * API et politique sur un vrai serveur, préparé par deploy/configurer-realm.sh. Vide la table HABILITATION.
- *
- * <p>Avec -De2e.keycloakB=http://..., la révocation est aussi vérifiée sur un second noeud du cluster.</p>
- */
+import fr.example.habilitation.serveur.Http.Reponse;
+
+/** API et politique sur un vrai Keycloak, démarré par {@link Environnement}. Vide la table HABILITATION. */
 class HabilitationServeurIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final String A = System.getProperty("e2e.keycloakA", "http://localhost:8080/auth");
-    private static final String B = System.getProperty("e2e.keycloakB", "");
     private static final String SIRET = "11111111111111";
+
+    private static Environnement environnement;
+    /** Adresse du premier noeud. */
+    private static String A;
 
     private String admin;
     private String alice;
     private String aliceId;
 
+    @BeforeAll
+    static void demarrer() throws Exception {
+        environnement = Environnement.demarrer();
+        A = environnement.noeudA();
+    }
+
     @BeforeEach
     void preparer() throws Exception {
-        try (Connection c = base(); Statement s = c.createStatement()) {
+        try (Connection c = environnement.base(); Statement s = c.createStatement()) {
             s.executeUpdate("DELETE FROM HABILITATION");
             s.executeUpdate("DELETE FROM HABILITATION_AUDIT");
         }
@@ -212,21 +214,27 @@ class HabilitationServeurIT {
 
     @Test
     void revocationImmediate() throws Exception {
+        verifierRevocation(A);
+    }
+
+    /** Le second noeud n'est démarré que pour ce test. Il partage la base et forme un cluster avec le premier. */
+    @Test
+    void revocationImmediateSurDeuxNoeuds() throws Exception {
+        verifierRevocation(A, environnement.noeudB());
+    }
+
+    private void verifierRevocation(String... noeuds) throws Exception {
         String id = json(201, api("POST", "", habilitation(0, 0), admin)).get("id").asText();
-        List<String> noeuds = new ArrayList<>();
-        noeuds.add(A);
-        if (!B.isEmpty()) {
-            noeuds.add(B);
-        }
-        for (int i = 0; i < 5; i++) {
-            for (String noeud : noeuds) {
-                assertEquals(200, evaluer(noeud, alice).statut, noeud);
-            }
-        }
+        verifierPartout(200, noeuds);
         assertEquals(204, api("DELETE", "/" + id, null, admin).statut);
+        verifierPartout(403, noeuds);
+    }
+
+    private void verifierPartout(int attendu, String... noeuds) throws Exception {
         for (int i = 0; i < 5; i++) {
             for (String noeud : noeuds) {
-                assertEquals(403, evaluer(noeud, alice).statut, noeud);
+                Reponse r = evaluer(noeud, alice);
+                assertEquals(attendu, r.statut, noeud + " " + r.corps);
             }
         }
     }
@@ -290,31 +298,6 @@ class HabilitationServeurIT {
                 token == null ? null : "Bearer " + token);
     }
 
-    private static Reponse http(String methode, String url, String corps, String type, String autorisation)
-            throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setRequestMethod(methode);
-        if (autorisation != null) {
-            h.setRequestProperty("Authorization", autorisation);
-        }
-        if (corps != null) {
-            h.setDoOutput(true);
-            h.setRequestProperty("Content-Type", type);
-            try (OutputStream out = h.getOutputStream()) {
-                out.write(corps.getBytes(StandardCharsets.UTF_8));
-            }
-        }
-        int statut = h.getResponseCode();
-        ByteArrayOutputStream recu = new ByteArrayOutputStream();
-        try (InputStream in = statut >= 400 ? h.getErrorStream() : h.getInputStream()) {
-            byte[] t = new byte[4096];
-            for (int n; in != null && (n = in.read(t)) != -1;) {
-                recu.write(t, 0, n);
-            }
-        }
-        return new Reponse(statut, recu.toString("UTF-8"));
-    }
-
     private static JsonNode json(int attendu, Reponse r) throws Exception {
         assertEquals(attendu, r.statut, r.corps);
         return JSON.readTree(r.corps);
@@ -333,36 +316,10 @@ class HabilitationServeurIT {
         return base + "/realms/test/protocol/openid-connect/token";
     }
 
-    private static String formulaire(Map<String, String> champs) throws Exception {
-        StringBuilder s = new StringBuilder();
-        for (Map.Entry<String, String> e : champs.entrySet()) {
-            s.append(s.length() == 0 ? "" : "&").append(e.getKey()).append('=')
-                    .append(URLEncoder.encode(e.getValue(), "UTF-8"));
-        }
-        return s.toString();
-    }
-
-    private static Connection base() throws Exception {
-        return DriverManager.getConnection(
-                System.getProperty("e2e.jdbcUrl", "jdbc:postgresql://localhost:5432/keycloak"),
-                System.getProperty("e2e.dbUser", "keycloak"), System.getProperty("e2e.dbPassword", "keycloak-dev"));
-    }
-
     private static String lire(String sql) throws Exception {
-        try (Connection c = base(); Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
+        try (Connection c = environnement.base(); Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
             assertTrue(r.next());
             return r.getString(1);
-        }
-    }
-
-    private static final class Reponse {
-
-        private final int statut;
-        private final String corps;
-
-        private Reponse(int statut, String corps) {
-            this.statut = statut;
-            this.corps = corps;
         }
     }
 }

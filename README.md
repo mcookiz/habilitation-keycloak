@@ -117,14 +117,32 @@ Facultative, dans `<spi name="policy"><provider name="habilitation">`. Voir `dep
 
 L'appelant reçoit toujours le même 403. La raison est dans les journaux, catégorie `fr.example.habilitation.decision`, à raison d'une ligne par décision. Ces lignes contiennent des identifiants d'utilisateurs et des SIRET : prévoir leur durée de conservation.
 
-## Tests sur un serveur
+## Tests de bout en bout
 
-Sur un Keycloak de test avec le JAR déployé (**la table `HABILITATION` est vidée**) :
+Prérequis : Docker démarré.
 
 ```bash
-deploy/configurer-realm.sh
-mvn verify -Pe2e -De2e.dbPassword=...
-mvn verify -Pe2e -De2e.dbPassword=... -De2e.keycloakB=http://localhost:8180/auth   # avec un second nœud
+mvn verify -Pe2e
 ```
 
-Avec deux nœuds, il faut un vrai cluster et la même `frontendUrl` : sinon un token émis par l'un est refusé par l'autre.
+Testcontainers démarre PostgreSQL et un vrai Keycloak 9.0.3, y dépose le JAR qui vient d'être construit, crée le realm de test, puis supprime tout à la fin. Un second Keycloak est ajouté pour vérifier la révocation sur un cluster de deux nœuds.
+
+- `mvn package` ne lance que les tests du domaine : il fonctionne sans Docker.
+- Le premier lancement télécharge les images. Sur un Mac Apple Silicon, Keycloak 9.0.3 est émulé, donc lent à démarrer.
+- Le code est dans `src/test/.../serveur` : `Environnement` prépare les conteneurs, `HabilitationServeurIT` contient les tests.
+
+## Keycloak de test démarré à la main
+
+Pour essayer l'API ou la politique vous-même, sur un Keycloak avec le JAR déployé (`curl` et `jq` nécessaires) :
+
+```bash
+KEYCLOAK_ADMIN_PASSWORD=... deploy/configurer-realm.sh
+```
+
+Le script et les tests utilisent le même realm, `deploy/realm-test.json`.
+
+## Cluster
+
+Les nœuds doivent former un vrai cluster et avoir la même `frontendUrl` : sinon un token émis par l'un est refusé par l'autre.
+
+Avec la découverte `JDBC_PING` sur PostgreSQL, il faut créer la table `JGROUPSPING` à la main : celle que JGroups essaie de créer utilise un type inconnu de PostgreSQL, et chaque nœud reste alors isolé. Voir `creerTableDecouverte` dans `Environnement`.

@@ -15,6 +15,8 @@
         <maven.compiler.target>1.8</maven.compiler.target>
         <keycloak.version>9.0.3</keycloak.version>
         <surefire.version>3.2.5</surefire.version>
+        <!-- 1.21.4 au minimum : les versions 1.x précédentes ne fonctionnent pas avec Docker 29 -->
+        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
     <dependencies>
@@ -104,6 +106,13 @@
             <version>42.7.3</version>
             <scope>test</scope>
         </dependency>
+        <!-- Démarre PostgreSQL et Keycloak dans Docker pour les tests *IT -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -123,7 +132,7 @@
     </build>
 
     <profiles>
-        <!-- mvn verify -Pe2e : tests *IT, sur un serveur préparé par deploy/configurer-realm.sh -->
+        <!-- mvn verify -Pe2e : tests *IT, sur un Keycloak 9.0.3 démarré par Testcontainers (Docker requis) -->
         <profile>
             <id>e2e</id>
             <build>
@@ -132,6 +141,13 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-failsafe-plugin</artifactId>
                         <version>${surefire.version}</version>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <!-- Le JAR qui vient d'être construit : c'est lui qui est déployé -->
+                                <e2e.jar>${project.build.directory}/${project.build.finalName}.jar</e2e.jar>
+                                <e2e.realm>${project.basedir}/deploy/realm-test.json</e2e.realm>
+                            </systemPropertyVariables>
+                        </configuration>
                         <executions>
                             <execution>
                                 <goals>
